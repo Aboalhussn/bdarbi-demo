@@ -252,6 +252,9 @@ Phase 4: payments for launch. Bdarbi has NO payment-company partners yet, so all
    - Notifications: one trip left, balance too low, top-up received, trial ending in 7 / 3 / 1 days.
 6. Company-funded passenger discounts:
    - The company pays for coupons, never the driver. Example: a 7,000 IQD seat with a 2,000 discount means the passenger pays 5,000 cash and 2,000 is credited to the operator's wallet as discount_credit.
+   - The passenger types the code at checkout. It lowers the price of ONE seat, the seat of the passenger who entered it, never the whole trip or the other passengers. In a family booking it applies to one seat only (this differs from the demo, which discounts the whole booking).
+   - Checkout shows the old price, the discount and the new price before confirming.
+   - After scanning a discounted ticket the captain sees a clear result: «بيه خصم · استلم 5,000 كاش» and «2,000 تنضاف لمحفظتك». A ticket without a discount shows the full amount to collect. Read the amounts from the server by booking, never from the QR content, so they can't be altered.
    - Store the original price, discount and cash due on the booking. The ticket, the manifest and the scan result show the driver the cash to collect and the amount the wallet will receive.
    - Credit it only when the passenger's ticket was scanned AND the trip has started, once per booking. No credit for cancelled bookings or no-shows.
    - For an office driver's trip, credit the office wallet.
