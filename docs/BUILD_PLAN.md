@@ -51,7 +51,7 @@ PRODUCT RULES (never break these)
 - Payments at launch are CASH ONLY. There are no payment-company partners yet, so don't integrate ZainCash, cards or any gateway, and don't ask for gateway keys. Bdarbi earns a fixed fee per trip, taken from a prepaid wallet that each captain and office tops up (default 1,500 IQD per trip for a small car, 2,000 for a Kia minibus, 3,000 for a coaster, bus, GMC or VIP; the admin sets the fee per vehicle type). The fee is per trip, never per passenger. Captains can take an optional 30-day unlimited pass priced by vehicle type; offices pay a monthly office plan (default 250,000 IQD) for unlimited trips. All prices are set by the admin. The admin records each top-up by hand. A captain or office whose available balance doesn't cover the fee can't create or publish trips. Keep the code ready to add electronic payments later (a 5% commission on electronic payments only, once a provider exists).
 - Captains see only their overall rating; the rating ranks trips in search.
 - Hotels: no in-app booking yet. The book button opens WhatsApp or a call to the hotel's own number.
-- Every screen has empty, loading, error and success states. Dark mode is a designed palette (see the prototype's src/dark-manual.css), never colour inversion. Photos, the flag, maps and QR codes keep natural colours.
+- Every screen has empty, loading, error and success states. The ticket is the one exception to dark mode: it always uses the light design. Dark mode is a designed palette (see the prototype's src/dark-manual.css), never colour inversion. Photos, the flag, maps and QR codes keep natural colours.
 - Passenger, captain and office screens are portrait-only; only the admin part rotates, with a sidebar on tablets.
 
 WORKING RULES
@@ -207,7 +207,7 @@ Phase 3: the passenger app بدربي. Match the prototype's screens and Iraqi-A
    - cache the last tickets for offline viewing
    - API base URL from --dart-define
 5. Maps: STOP and ask the owner for the maps provider choice and key (GOOGLE_MAPS_API_KEY or a tile provider).
-6. Tests: widget tests for the booking flow; golden tests of the ticket and seat map in light and dark.
+6. Tests: widget tests for the booking flow; golden tests of the seat map in light and dark, and of the ticket (identical in both modes).
 
 Done when:
 - A real user can register, book, see the ticket and cancel against the backend.
@@ -462,7 +462,7 @@ Done when: hotels, garages and coupons the admin adds appear and work in the pas
 Phase 10: polish across both apps and admin-web.
 
 1. Full translations: ar / en / ckb, with an LTR layout for English. All strings in ARB/i18n files.
-2. Dark mode on every screen with the designed palette:
+2. Dark mode on every screen except the ticket (always the light design) with the designed palette:
    - Photos, flag, mascot, maps and QR keep their natural colours.
    - The status bar follows the screen and the theme.
 3. Empty, loading-skeleton and error states everywhere. Inline form errors. Disabled buttons explain why.
