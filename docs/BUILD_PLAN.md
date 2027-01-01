@@ -224,7 +224,8 @@ Phase 4: payments for launch. Bdarbi has NO payment-company partners yet, so all
 
 1. Passenger payment = cash only.
    - Checkout shows one method: «نقداً بالكراج» (cash to the captain / at the garage). A booking is confirmed when it's created.
-   - The ticket and receipt show the amount due in cash. On the ticket, the price sits next to the QR under «اعرض الرمز للسائق», in place of the prototype's «كون بالكراج قبل الحركة بـ 30 دقيقة» line (also on the saved ticket image). With a discount it shows the price after the discount. The 30-minute rule stays in the policy page and the reminder notification.
+   - The ticket and receipt show the amount due in cash. The ticket screen follows the «Ticket · New» artboards on the design canvas, the same layout as the saved ticket image: mascot, green check, «تذكرة سفر», route, then the card with times, seat, passenger and «المبلغ», and the QR with the booking code. «رجوع» at the top left returns home; track, save image and cancel sit at the bottom. Drop the «كون بالكراج قبل الحركة بـ 30 دقيقة» line from both the screen and the image.
+   - Fix a prototype bug in the saved image: the dashed line and trip duration run into the time when it has 4 digits (12:30). Measure both times first and draw the line only in the space between them, with a gap on each side; test with 12:30 on both sides and with long garage names. With a discount it shows the price after the discount. The 30-minute rule stays in the policy page and the reminder notification.
    - Keep a PaymentMethod enum and a PaymentProvider interface with only the Cash implementation, so electronic methods can be added later without schema changes. Electronic methods stay disabled behind a setting the admin can't turn on until a provider exists.
    - No percentage commission on bookings.
    - The captain marks cash collected when boarding (optional toggle on the scan result).
