@@ -224,7 +224,7 @@ Phase 4: payments for launch. Bdarbi has NO payment-company partners yet, so all
 
 1. Passenger payment = cash only.
    - Checkout shows one method: «نقداً بالكراج» (cash to the captain / at the garage). A booking is confirmed when it's created.
-   - The ticket and receipt show the amount due in cash.
+   - The ticket and receipt show the amount due in cash. On the ticket, the price sits next to the QR under «اعرض الرمز للسائق», in place of the prototype's «كون بالكراج قبل الحركة بـ 30 دقيقة» line (also on the saved ticket image). With a discount it shows the price after the discount. The 30-minute rule stays in the policy page and the reminder notification.
    - Keep a PaymentMethod enum and a PaymentProvider interface with only the Cash implementation, so electronic methods can be added later without schema changes. Electronic methods stay disabled behind a setting the admin can't turn on until a provider exists.
    - No percentage commission on bookings.
    - The captain marks cash collected when boarding (optional toggle on the scan result).
@@ -277,7 +277,7 @@ Phase 4: payments for launch. Bdarbi has NO payment-company partners yet, so all
      - loyalty: issued automatically when a passenger completes N trips in a month (default 10)
      - first booking and specific phones, as in the prototype
    - A personal code works only for the account it was sent to. Generate codes randomly so they can't be guessed.
-   - Codes arrive in the passenger's «خصوماتي» screen with a notification. Each card shows the amount, why he got it, the expiry, and a copy button «انسخ الكود» that changes to «انتسخ». Checkout also lists his available codes to apply with one tap.
+   - Codes arrive in the passenger's «خصوماتي» screen with a notification. Each card shows only the amount, a short title, the expiry, the code, and a copy button (no lines explaining that a code is personal or limited; explain that only in the error when a code is refused) «انسخ الكود» that changes to «انتسخ». Checkout also lists his available codes to apply with one tap.
 7. Abuse: flag operators with an unusual number of cancelled bookings for the admin (threshold in admin settings).
 8. Tests:
    - 5,000 covers exactly 3 small-car trips and the 4th is blocked; 10,000 covers exactly 5 Kia trips or 3 coaster trips, and the next one is blocked
