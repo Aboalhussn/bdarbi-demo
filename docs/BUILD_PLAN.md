@@ -246,13 +246,14 @@ Phase 4: payments for launch. Bdarbi has NO payment-company partners yet, so all
    - Trips that are already published or booked are never cancelled because of the balance.
    - Office drivers use their office's wallet and can't see its balance.
 4. Free trial:
-   - Admin settings: the passenger launch date, and trial days for new operators.
+   - Defaults: 30 days for the first 100 approved captains or offices, 15 days for everyone after. Assign the trial length at approval, in a transaction, so exactly 100 get the longer trial.
+   - Admin settings: the passenger launch date, both trial lengths and the first-N limit. Show the admin how many of the 100 places are left.
    - The trial starts on the LATER of the approval date and the passenger launch date, so captains who register early don't lose trial days.
    - During the trial the fee is 0. The admin can extend it for one operator.
 5. Operator side (partner app):
    - Wallet screen «محفظتي وأرباحي»: available balance, trips left at the current fee, transaction history, how to top up (contact the office / support chat), and cash collected by day / week / month. No payment button and no withdrawal.
    - When the balance is too low, the create-trip button becomes «عبّي المحفظة» with the reason.
-   - Notifications: one trip left, balance too low, top-up received, trial ending in 7 / 3 / 1 days.
+   - Notifications: one trip left, balance too low, top-up received, trial ending in 7 / 3 / 1 days, with how to top up before it ends.
 6. Company-funded passenger discounts:
    - The company pays for coupons, never the driver. Example: a 7,000 IQD seat with a 2,000 discount means the passenger pays 5,000 cash and 2,000 is credited to the operator's wallet as discount_credit.
    - The passenger types the code at checkout. It lowers the price of ONE seat, the seat of the passenger who entered it, never the whole trip or the other passengers. In a family booking it applies to one seat only (this differs from the demo, which discounts the whole booking).
@@ -272,6 +273,7 @@ Phase 4: payments for launch. Bdarbi has NO payment-company partners yet, so all
    - double start charges once
    - an active pass covers only its own vehicle, and per-trip fees return after it ends
    - trial start date for early and late registrations
+   - the 100th approval gets 30 days and the 101st gets 15, also under concurrent approvals
    - booked trips untouched at low balance
    - discount credited once after scan and start, and never for a cancelled booking or no-show
 
