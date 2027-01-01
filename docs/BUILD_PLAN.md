@@ -229,7 +229,7 @@ Phase 4: payments for launch. Bdarbi has NO payment-company partners yet, so all
    - The captain marks cash collected when boarding (optional toggle on the scan result).
 2. Operator wallets (one per captain, one per office):
    - Wallet: operator_type, operator_id, balance, held, status [active, suspended]. Available = balance - held. Amounts are whole IQD integers.
-   - WalletTransaction (append-only ledger): wallet_id, type [topup, hold, release, trip_fee, discount_credit, pass_purchase, payout, refund, adjustment, reward], amount, trip_id, method [cash, transfer, other], note, created_by, created_at, receipt number. Never edit or delete a row; correct mistakes with a new adjustment row.
+   - WalletTransaction (append-only ledger): wallet_id, type [topup, hold, release, trip_fee, discount_credit, pass_purchase, refund, adjustment, reward], amount, trip_id, method [cash, transfer, other], note, created_by, created_at, receipt number. Never edit or delete a row; correct mistakes with a new adjustment row.
    - TripFee: vehicle_type, amount. Defaults: small car 1,500 IQD, Kia minibus (about 14 passengers) 2,000 IQD, coaster 3,000 IQD. Ask the owner for the large bus amount.
    - Top-ups can be any amount from 5,000 IQD up (the minimum is an admin setting).
    - The admin records each top-up by hand and gets a receipt number. Keep a top-up provider interface so automatic top-ups can be added later.
@@ -257,11 +257,12 @@ Phase 4: payments for launch. Bdarbi has NO payment-company partners yet, so all
    - The company pays for coupons, never the driver. Example: a 7,000 IQD seat with a 2,000 discount means the passenger pays 5,000 cash and 2,000 is credited to the operator's wallet as discount_credit.
    - The passenger types the code at checkout. It lowers the price of ONE seat, the seat of the passenger who entered it, never the whole trip or the other passengers. In a family booking it applies to one seat only (this differs from the demo, which discounts the whole booking).
    - Checkout shows the old price, the discount and the new price before confirming.
-   - After scanning a discounted ticket the captain sees a clear result: «بيه خصم · استلم 5,000 كاش» and «2,000 تنضاف لمحفظتك». A ticket without a discount shows the full amount to collect. Read the amounts from the server by booking, never from the QR content, so they can't be altered.
+   - After scanning a discounted ticket the captain sees a clear result: «بيه خصم · استلم 5,000 كاش» and «2,000 تنضاف لرصيد رحلاتك». A ticket without a discount shows the full amount to collect. Read the amounts from the server by booking, never from the QR content, so they can't be altered.
    - Store the original price, discount and cash due on the booking. The ticket, the manifest and the scan result show the driver the cash to collect and the amount the wallet will receive.
    - Credit it only when the passenger's ticket was scanned AND the trip has started, once per booking. No credit for cancelled bookings or no-shows.
    - For an office driver's trip, credit the office wallet.
-   - The credit pays for future trip fees. The admin can also pay it out in cash and record a payout row.
+   - The credit is trip balance only: it pays for future trip fees or a monthly pass, and never expires. It can't be withdrawn or paid out in cash. The captain / office accepts this rule at sign-up, and the wallet shows it as «رصيد رحلات، ما ينسحب كاش».
+   - Credit earned during the free trial stays in the wallet and is used after the trial ends.
    - Every coupon has a total budget and a per-passenger limit, and stops when the budget is used up.
 7. Abuse: flag operators with an unusual number of cancelled bookings for the admin (threshold in admin settings).
 8. Tests:
