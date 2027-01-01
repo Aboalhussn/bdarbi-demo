@@ -48,7 +48,7 @@ PRODUCT RULES (never break these)
 - A solo traveller books 1 seat; a family booking takes several seats together. Each seat gets a passenger name. Ladies' seats are locked for men.
 - A captain has one active trip at a time; an office can run many at once.
 - A captain registers their vehicle once; it's locked after approval. Captains upload driving licence (front + back) and the vehicle's annual registration, then wait for admin approval. Offices also need admin approval.
-- Payments at launch are CASH ONLY. There are no payment-company partners yet, so don't integrate ZainCash, cards or any gateway, and don't ask for gateway keys. Bdarbi earns from subscriptions that captains and offices pay. The admin sets plans and prices and records each payment. A captain or office without an active subscription can't create or publish trips. Keep the code ready to add electronic payments later (a 5% commission on electronic payments only, once a provider exists).
+- Payments at launch are CASH ONLY. There are no payment-company partners yet, so don't integrate ZainCash, cards or any gateway, and don't ask for gateway keys. Bdarbi earns a fixed fee per trip, taken from a prepaid wallet that each captain and office tops up (default 1,500 IQD per trip for a small car; the admin sets the fee per vehicle type). There is no monthly subscription. The admin records each top-up by hand. A captain or office whose available balance doesn't cover the fee can't create or publish trips. Keep the code ready to add electronic payments later (a 5% commission on electronic payments only, once a provider exists).
 - Captains see only their overall rating; the rating ranks trips in search.
 - Hotels: no in-app booking yet. The book button opens WhatsApp or a call to the hotel's own number.
 - Every screen has empty, loading, error and success states. Dark mode is a designed palette (see the prototype's src/dark-manual.css), never colour inversion. Photos, the flag, maps and QR codes keep natural colours.
@@ -159,7 +159,7 @@ Rules, in a BookingService with tests:
 - Cancellation:
   - A passenger can cancel until departure (cash, so nothing to refund).
   - A captain or office cancelling a trip cancels every booking on it and notifies every passenger.
-- Only operators with an active subscription can create or publish trips (Phase 4).
+- Only operators whose wallet covers the trip fee, or who are in their free trial, can create or publish trips (Phase 4).
 
 Endpoints /api/v1:
 - GET /cities, GET /garages
@@ -216,46 +216,60 @@ Done when:
 
 ---
 
-## Phase 4 — Cash payments and operator subscriptions
+## Phase 4 — Cash payments and operator wallets
 
 ```text
-Phase 4: payments for launch. Bdarbi has NO payment-company partners yet, so all passenger payments are cash. The company earns from subscriptions that captains and offices pay. Don't integrate ZainCash, cards or any gateway now, and don't ask the owner for gateway keys.
+Phase 4: payments for launch. Bdarbi has NO payment-company partners yet, so all passenger payments are cash. The company earns a fixed fee per trip from a prepaid operator wallet. There are no monthly subscriptions. Don't integrate ZainCash, cards or any gateway now, and don't ask the owner for gateway keys.
 
 1. Passenger payment = cash only.
    - Checkout shows one method: «نقداً بالكراج» (cash to the captain / at the garage). A booking is confirmed when it's created.
    - The ticket and receipt show the amount due in cash.
    - Keep a PaymentMethod enum and a PaymentProvider interface with only the Cash implementation, so electronic methods can be added later without schema changes. Electronic methods stay disabled behind a setting the admin can't turn on until a provider exists.
-   - No commission on bookings.
+   - No percentage commission on bookings.
    - The captain marks cash collected when boarding (optional toggle on the scan result).
-2. Operator subscriptions (captains and offices), fully controlled by the admin:
-   - SubscriptionPlan: name, applies_to [captain, office], price (IQD), duration_days, max_active_trips (office plans), grace_days, active.
-   - Subscription: operator_type, operator_id, plan_id, starts_at, ends_at, status [active, grace, expired, suspended], created_by_admin.
-   - SubscriptionPayment: subscription_id, amount, method [cash, transfer, other], reference/note, received_by_admin, received_at, receipt number.
-   - The admin records each payment by hand. Recording a payment activates or extends the subscription.
-   - Admin settings (with defaults the admin can change):
-     - whether new captains/offices get a free trial, and how many days
-     - grace days after expiry
-     - what an expired operator can't do
-3. Enforcement in the TripService and API, with tests:
-   - Without an active subscription (or inside the grace period), a captain or office CANNOT create new trips or packages, and can't publish scheduled ones. The API returns a clear Arabic error, e.g. «اشتراكك منتهي، جدّده حتى تگدر تنزل رحلات».
-   - Trips that already have passenger bookings are NOT cancelled automatically when a subscription expires, so passengers aren't stranded. The admin can suspend them manually.
-   - Office drivers inherit their office's subscription status.
-4. Operator side (partner app):
-   - A subscription card on home and profile: plan, days left, status pill (active / ending soon / expired).
-   - A clear blocked state on the + / create-trip button with the reason and how to renew (contact admin / support chat).
-   - Notifications 7 days, 3 days and 1 day before expiry, and on expiry.
-5. Earnings for captains/offices: cash collected per trip, by day / week / month (no wallet withdrawals, since the money is collected in cash directly).
-6. Tests:
-   - plan changes
-   - payment recording extends the end date correctly
-   - grace period
-   - blocked trip creation when expired
-   - existing bookings untouched on expiry
+2. Operator wallets (one per captain, one per office):
+   - Wallet: operator_type, operator_id, balance, held, status [active, suspended]. Available = balance - held. Amounts are whole IQD integers.
+   - WalletTransaction (append-only ledger): wallet_id, type [topup, hold, release, trip_fee, discount_credit, payout, refund, adjustment, reward], amount, trip_id, method [cash, transfer, other], note, created_by, created_at, receipt number. Never edit or delete a row; correct mistakes with a new adjustment row.
+   - TripFee: vehicle_type, amount. Default for a small car is 1,500 IQD, so a 5,000 top-up covers 3 trips. Ask the owner for the bus and coaster amounts.
+   - The admin records each top-up by hand and gets a receipt number. Keep a top-up provider interface so automatic top-ups can be added later.
+   - A package counts as one trip and uses the fee of its vehicle type.
+3. Fee lifecycle, in the TripService, with tests:
+   - Creating a trip HOLDS the fee. Store the fee amount on the trip, so a later price change doesn't affect it.
+   - «انطلقنا» (start) turns the hold into a trip_fee, only if the trip has at least one passenger booked through the app. Otherwise the hold is released.
+   - Cancelling before departure releases the hold.
+   - Lock the wallet row in every change and make each step idempotent per trip, so a retry or double tap never charges twice. The balance never goes below zero.
+   - If the available balance is lower than the fee, the operator can't create or publish a trip or package. The API returns «رصيدك ما يكفي، عبّي المحفظة حتى تنزل رحلة».
+   - Trips that are already published or booked are never cancelled because of the balance.
+   - Office drivers use their office's wallet and can't see its balance.
+4. Free trial:
+   - Admin settings: the passenger launch date, and trial days for new operators.
+   - The trial starts on the LATER of the approval date and the passenger launch date, so captains who register early don't lose trial days.
+   - During the trial the fee is 0. The admin can extend it for one operator.
+5. Operator side (partner app):
+   - Wallet screen «محفظتي وأرباحي»: available balance, trips left at the current fee, transaction history, how to top up (contact the office / support chat), and cash collected by day / week / month. No payment button and no withdrawal.
+   - When the balance is too low, the create-trip button becomes «عبّي المحفظة» with the reason.
+   - Notifications: one trip left, balance too low, top-up received, trial ending in 7 / 3 / 1 days.
+6. Company-funded passenger discounts:
+   - The company pays for coupons, never the driver. Example: a 7,000 IQD seat with a 2,000 discount means the passenger pays 5,000 cash and 2,000 is credited to the operator's wallet as discount_credit.
+   - Store the original price, discount and cash due on the booking. The ticket, the manifest and the scan result show the driver the cash to collect and the amount the wallet will receive.
+   - Credit it only when the passenger's ticket was scanned AND the trip has started, once per booking. No credit for cancelled bookings or no-shows.
+   - For an office driver's trip, credit the office wallet.
+   - The credit pays for future trip fees. The admin can also pay it out in cash and record a payout row.
+   - Every coupon has a total budget and a per-passenger limit, and stops when the budget is used up.
+7. Abuse: flag operators with an unusual number of cancelled bookings for the admin (threshold in admin settings).
+8. Tests:
+   - 5,000 covers exactly 3 small-car trips and the 4th is blocked
+   - hold, charge and release, including a trip with no app passengers
+   - concurrent trip creation can't overspend the wallet
+   - double start charges once
+   - trial start date for early and late registrations
+   - booked trips untouched at low balance
+   - discount credited once after scan and start, and never for a cancelled booking or no-show
 
 Done when:
 - A passenger can book and pay cash end to end.
-- An admin can create plans, record a captain's payment and see the captain unblocked.
-- An expired captain is blocked from adding trips, with the right message.
+- A captain with too little balance is blocked with the right message, the admin records a top-up, and the captain can create a trip at once.
+- The ledger total always equals the wallet balance.
 ```
 
 ## Phase 5 — Captain app (Flutter, partner flavor)
@@ -273,7 +287,7 @@ Backend:
 - Live location: POST every 10 s while started; broadcast on SocketIO room trip:{id}; last point kept in Redis.
 - Earnings by day / week / month.
 - Overall rating.
-- Challenges (created by the admin): progress, then claim. The reward is recorded for the admin to pay out (e.g. as subscription credit or cash). The admin chooses how.
+- Challenges (created by the admin): progress, then claim. The reward is recorded for the admin to pay out (as wallet credit or cash). The admin chooses how.
 
 App (captain role):
 - Login → pending screen until approved.
@@ -282,7 +296,7 @@ App (captain role):
   - Passengers: list, plus new requests from the top button.
   - Scan: camera QR + manual code, then a result screen.
   - Achievements: gold amounts; ready ones turn green.
-  - Profile: subscription, earnings, documents, settings, help.
+  - Profile: wallet and earnings, documents, settings, help.
 - Background location while a trip is started (Android foreground-service notice and permissions).
 
 Done when:
@@ -323,7 +337,7 @@ Done when: an office publishes a package → the admin approves it → a passeng
 Phase 7: admin. The only admin is the account created from ADMIN_NAME / ADMIN_PHONE / ADMIN_PASSWORD. Admin endpoints require role admin, and every write goes to an audit log (who, what, before, after, when).
 
 Backend /api/v1/admin:
-- Overview: today's bookings, active trips, published packages, active / expiring / expired subscriptions, subscription income this month, a "needs attention" list, a weekly bookings chart. All computed from real data, zero when empty.
+- Overview: today's bookings, active trips, published packages, operators with low balance, trip-fee income and top-ups this month, a "needs attention" list, a weekly bookings chart. All computed from real data, zero when empty.
 - Join requests (captains, offices) with documents: approve, or reject with a reason. The applicant is notified.
 - Offices list and details.
 - Bookings: search by booking code. The detail shows:
@@ -333,17 +347,16 @@ Backend /api/v1/admin:
   - passenger, seats, payment and rating
 - Package review queue: publish or reject.
 - Support inbox: threads from passengers, captains and offices; replies appear in the user's in-app chat.
-- Subscriptions:
-  - Plans: create, edit, enable or disable, with price, duration, role and office trip limits.
-  - Per-operator page: current plan, end date, payment history. Record a payment (amount, method, note) → prints a receipt number. Extend, suspend or reactivate.
-  - Lists: active, ending within 7 days, expired.
-  - Settings: free trial days, grace days, what expired operators can't do.
-  - Income report by month, exported to CSV.
+- Wallets:
+  - Per-operator page: balance, held amount, ledger, trial end date. Record a top-up (amount, method, note) → prints a receipt number. Adjust with a required reason, suspend, or extend the trial.
+  - Lists: low balance, in trial, suspended, many cancelled bookings.
+  - Settings: fee per vehicle type, passenger launch date, trial days, cancellation threshold.
+  - Income report by month (trip fees separate from top-ups), exported to CSV.
 - Challenges for captains (title, reward, target) → notification to captains.
 - Garages: add/edit with a map pin, hours (24h or open/close), services.
 - Hotels: add/edit with photo, city, landmark, address, booking phone + WhatsApp, stars, check-in/out times, amenities, rooms with prices, about, notes for guests.
-- Coupons: code (typed or generated), percent or fixed amount, max discount, audience (all / new users / users with N+ trips / specific phones), expiry, active switch. Validated at checkout.
-- Admin settings: language, dark mode, which alerts to receive (join requests, support, expiring subscriptions, packages).
+- Coupons: code (typed or generated), percent or fixed amount, max discount, audience (all / new users / users with N+ trips / specific phones), expiry, total budget, per-passenger limit, active switch. Validated at checkout. The company funds the discount through the operator's wallet (Phase 4).
+- Admin settings: language, dark mode, which alerts to receive (join requests, support, low-balance operators, packages).
 
 admin-web/:
 - Website layout with a sidebar; Settings sits just above the account/logout card.
@@ -375,13 +388,13 @@ Phase 8: messaging.
 2. notify(user_ids, type, title, body, link):
    - Stores an in-app notification and sends a push.
    - Respects notif_on and the admin's alert settings.
-   - Iraqi-Arabic templates for: booking confirmed, trip delayed / started / arrived / cancelled, boarding confirmed, rate your trip, new challenge, request approved / rejected, subscription ending soon / expired / renewed, support reply, package approved / rejected, new join request (admin).
+   - Iraqi-Arabic templates for: booking confirmed, trip delayed / started / arrived / cancelled, boarding confirmed, rate your trip, new challenge, request approved / rejected, wallet low / too low / topped up, trial ending, support reply, package approved / rejected, new join request (admin).
 3. Scheduled jobs (RQ scheduler):
    - reminders 2 h and 30 min before departure
    - expire unpaid bookings
    - rating prompt after arrival
    - daily earnings summary for captains
-   - subscription expiry reminders (7, 3 and 1 days before, and on expiry) and automatic status change to grace / expired
+   - free-trial reminders (7, 3 and 1 days before it ends) and a daily check that each wallet balance matches its ledger
 4. SocketIO rooms per trip (status + location) and per support thread; the apps reconnect with backoff.
 5. Support chat: text + image messages, read state, the round chat button in Help. «بلّغ عن مشكلة» sends the category + booking code.
 6. A notification centre in both apps, and a test-notification button in settings.
@@ -491,7 +504,7 @@ Then:
    - Google Play: internal → closed → production.
    - App Store: TestFlight → review.
    - Account deletion, privacy labels and permission explanations completed.
-6. docs/RUNBOOK.md: deploy, rollback, restore a backup, rotate keys, record a subscription payment, add a new admin.
+6. docs/RUNBOOK.md: deploy, rollback, restore a backup, rotate keys, record a wallet top-up, add a new admin.
 
 Done when:
 - Production is live and empty except for the admin.
