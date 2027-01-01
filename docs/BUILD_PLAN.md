@@ -48,7 +48,7 @@ PRODUCT RULES (never break these)
 - A solo traveller books 1 seat; a family booking takes several seats together. Each seat gets a passenger name. Ladies' seats are locked for men.
 - A captain has one active trip at a time; an office can run many at once.
 - A captain registers their vehicle once; it's locked after approval. Captains upload driving licence (front + back) and the vehicle's annual registration, then wait for admin approval. Offices also need admin approval.
-- Payments at launch are CASH ONLY. There are no payment-company partners yet, so don't integrate ZainCash, cards or any gateway, and don't ask for gateway keys. Bdarbi earns a fixed fee per trip, taken from a prepaid wallet that each captain and office tops up (default 1,500 IQD per trip for a small car, 2,000 for a Kia minibus and 3,000 for a coaster; the admin sets the fee per vehicle type). The fee is per trip, never per passenger. An optional 30-day unlimited pass per vehicle (default 150,000 IQD) replaces the per-trip fee for operators who want it. The admin records each top-up by hand. A captain or office whose available balance doesn't cover the fee can't create or publish trips. Keep the code ready to add electronic payments later (a 5% commission on electronic payments only, once a provider exists).
+- Payments at launch are CASH ONLY. There are no payment-company partners yet, so don't integrate ZainCash, cards or any gateway, and don't ask for gateway keys. Bdarbi earns a fixed fee per trip, taken from a prepaid wallet that each captain and office tops up (default 1,500 IQD per trip for a small car, 2,000 for a Kia minibus, 3,000 for a coaster, bus, GMC or VIP; the admin sets the fee per vehicle type). The fee is per trip, never per passenger. Captains can take an optional 30-day unlimited pass priced by vehicle type; offices pay a monthly office plan (default 250,000 IQD) for unlimited trips. All prices are set by the admin. The admin records each top-up by hand. A captain or office whose available balance doesn't cover the fee can't create or publish trips. Keep the code ready to add electronic payments later (a 5% commission on electronic payments only, once a provider exists).
 - Captains see only their overall rating; the rating ranks trips in search.
 - Hotels: no in-app booking yet. The book button opens WhatsApp or a call to the hotel's own number.
 - Every screen has empty, loading, error and success states. Dark mode is a designed palette (see the prototype's src/dark-manual.css), never colour inversion. Photos, the flag, maps and QR codes keep natural colours.
@@ -149,7 +149,8 @@ Models:
 - Vehicle: owner_type captain|office, owner_id, kind [باص, كوستر, كيا, سيارة, GMC, VIP] (كيا = Kia minibus, about 14 passengers, with its own seat layout; it is not in the demo), model, plate, seats, color, year, seat_layout json, locked_at.
 - Trip: operator_type captain|office, operator_id, driver_id, vehicle_id, from_city, to_city, garage_id, end_garage_id, depart_at, arrive_at, price, platform, status [scheduled, started, arrived, cancelled], delay_min, started_at, arrived_at, ladies_seats int[].
 - Booking: code (6 chars, unique), trip_id, user_id, seats int[], passengers [{seat, name, gender}], is_family, subtotal, discount, total, pay_method [cash] (enum, ready for more later), cash_collected_at, status [confirmed, cancelled], cancelled_by, boarded_at, created_at.
-- Seat holds in Redis: trip_id + seat → user_id, 7-minute TTL.
+- Seat holds in Redis: trip_id + seat → user_id, 7-minute TTL. A confirmed booking locks its seats at once.
+- SeatBlock: trip_id, seat, created_by, created_at. The captain, office or office driver closes a seat sold at the garage, so nobody can book it in the app, and can reopen it. It uses the same row locks as bookings; a seat already booked in the app can't be closed.
 
 Rules, in a BookingService with tests:
 - Solo = exactly 1 seat; family = 2+ seats. Each seat needs a passenger name.
@@ -230,13 +231,16 @@ Phase 4: payments for launch. Bdarbi has NO payment-company partners yet, so all
 2. Operator wallets (one per captain, one per office):
    - Wallet: operator_type, operator_id, balance, held, status [active, suspended]. Available = balance - held. Amounts are whole IQD integers.
    - WalletTransaction (append-only ledger): wallet_id, type [topup, hold, release, trip_fee, discount_credit, pass_purchase, refund, adjustment, reward], amount, trip_id, method [cash, transfer, other], note, created_by, created_at, receipt number. Never edit or delete a row; correct mistakes with a new adjustment row.
-   - TripFee: vehicle_type, amount. Defaults: small car 1,500 IQD, Kia minibus (about 14 passengers) 2,000 IQD, coaster 3,000 IQD. Ask the owner for the large bus amount.
+   - TripFee: vehicle_type, amount. Defaults: small car 1,500 IQD, Kia minibus (about 14 passengers) 2,000 IQD, coaster, large bus, GMC and VIP 3,000 IQD each.
    - Top-ups can be any amount from 5,000 IQD up (the minimum is an admin setting).
    - The admin records each top-up by hand and gets a receipt number. Keep a top-up provider interface so automatic top-ups can be added later.
    - The fee is per trip, whatever the number of passengers.
-   - MonthlyPass: vehicle_id, price paid, starts_at, ends_at (30 days), recorded_by_admin. Unlimited trips for that ONE vehicle while active. Price is an admin setting per vehicle type, default 150,000 IQD, and the admin can switch passes off. It is paid from the wallet balance or recorded as cash by the admin.
-   - With an active pass the trip fee is 0 and nothing is held. A trip created before the pass ends stays free even if it departs later. When the pass ends the vehicle returns to per-trip fees, with reminders 3 and 1 days before.
-   - A package counts as one trip and uses the fee of its vehicle type.
+   - MonthlyPass (captains): vehicle_id, pass_price_id, price paid, starts_at, ends_at (30 days), recorded_by_admin. Unlimited trips for that vehicle while active. Paid from the wallet balance or recorded as cash by the admin.
+   - PassPrice: scope [vehicle_type, route, custom], vehicle_type, from_city, to_city, operator_id, price, active. The admin sets one price per vehicle type. Until he does, that type has no pass on offer; never invent a price. A route pass (e.g. Baghdad-Basra, both directions) covers only that route. A custom pass is agreed with one operator through support chat and visible only to him.
+   - The admin confirms the vehicle's category when approving the captain (small car, Kia, coaster, bus, GMC, VIP). The captain only sees passes for his own category, never the other prices.
+   - OfficePlan: monthly, default 250,000 IQD, unlimited trips and packages for the whole office. After its trial an office needs an active plan to create trips or packages; offices don't pay per-trip fees. The admin can set a different price for a specific office. Discount credit in the office wallet can pay toward the next month.
+   - One admin screen «الأسعار والباقات» edits every fee, pass and plan price, with the change history. A new price applies to new purchases only.
+   - With an active pass the trip fee is 0 and nothing is held. A trip created before the pass ends stays free even if it departs later. When a captain's pass ends the vehicle returns to per-trip fees. Reminders go out 3 and 1 days before a pass or office plan ends.
 3. Fee lifecycle, in the TripService, with tests:
    - Creating a trip HOLDS the fee. Store the fee amount on the trip, so a later price change doesn't affect it.
    - «انطلقنا» (start) turns the hold into a trip_fee, only if the trip has at least one passenger booked through the app. Otherwise the hold is released.
@@ -246,10 +250,11 @@ Phase 4: payments for launch. Bdarbi has NO payment-company partners yet, so all
    - Trips that are already published or booked are never cancelled because of the balance.
    - Office drivers use their office's wallet and can't see its balance.
 4. Free trial:
-   - Defaults: 30 days for the first 100 approved captains or offices, 15 days for everyone after. Assign the trial length at approval, in a transaction, so exactly 100 get the longer trial.
+   - Defaults: 30 days for the first 100 approved captains, 15 days for captains after that, and 15 days for every office. Offices don't count toward the 100. Assign the trial length at approval, in a transaction, so exactly 100 get the longer trial.
    - Admin settings: the passenger launch date, both trial lengths and the first-N limit. Show the admin how many of the 100 places are left.
    - The trial starts on the LATER of the approval date and the passenger launch date, so captains who register early don't lose trial days.
    - During the trial the fee is 0. The admin can extend it for one operator.
+   - 7 days before a trial ends, the admin gets a list «تجارب تخلص قريباً» with each operator's trips and app bookings so far, lowest first, and a one-tap extend button (choose the days).
 5. Operator side (partner app):
    - Wallet screen «محفظتي وأرباحي»: available balance, trips left at the current fee, transaction history, how to top up (contact the office / support chat), and cash collected by day / week / month. No payment button and no withdrawal.
    - When the balance is too low, the create-trip button becomes «عبّي المحفظة» with the reason.
@@ -264,7 +269,15 @@ Phase 4: payments for launch. Bdarbi has NO payment-company partners yet, so all
    - For an office driver's trip, credit the office wallet.
    - The credit is trip balance only: it pays for future trip fees or a monthly pass, and never expires. It can't be withdrawn or paid out in cash. The captain / office accepts this rule at sign-up, and the wallet shows it as «رصيد رحلات، ما ينسحب كاش».
    - Credit earned during the free trial stays in the wallet and is used after the trial ends.
-   - Every coupon has a total budget and a per-passenger limit, and stops when the budget is used up.
+   - Several passengers on one trip can each use their own discount. There is no one-per-trip limit.
+   - Monthly discount budget, default 200,000 IQD, set by the admin. An issued unused code reserves its value, an expired one returns it, and no code is issued past the budget.
+   - Coupon kinds:
+     - random gift: the system picks random active passengers and sends each a different single-use personal code
+     - shared code: one code for everyone, limited to the first N uses
+     - loyalty: issued automatically when a passenger completes N trips in a month (default 10)
+     - first booking and specific phones, as in the prototype
+   - A personal code works only for the account it was sent to. Generate codes randomly so they can't be guessed.
+   - Codes arrive in the passenger's «خصوماتي» screen with a notification. Each card shows the amount, why he got it, the expiry, and a copy button «انسخ الكود» that changes to «انتسخ». Checkout also lists his available codes to apply with one tap.
 7. Abuse: flag operators with an unusual number of cancelled bookings for the admin (threshold in admin settings).
 8. Tests:
    - 5,000 covers exactly 3 small-car trips and the 4th is blocked; 10,000 covers exactly 5 Kia trips or 3 coaster trips, and the next one is blocked
@@ -273,7 +286,11 @@ Phase 4: payments for launch. Bdarbi has NO payment-company partners yet, so all
    - double start charges once
    - an active pass covers only its own vehicle, and per-trip fees return after it ends
    - trial start date for early and late registrations
-   - the 100th approval gets 30 days and the 101st gets 15, also under concurrent approvals
+   - the 100th captain gets 30 days and the 101st gets 15, also under concurrent approvals; an office always gets 15 and doesn't use a place
+   - two passengers with different codes on one trip both get their discount
+   - a personal code is refused on another account; a shared code stops after N uses; the monthly budget is never exceeded
+   - a captain is only offered passes for his own vehicle category
+   - a route pass doesn't cover another route
    - booked trips untouched at low balance
    - discount credited once after scan and start, and never for a cancelled booking or no-show
 
@@ -293,7 +310,8 @@ Backend:
   - Documents go to S3-compatible storage with private buckets and signed URLs.
   - STOP and ask the owner for the storage provider and keys (S3_ENDPOINT, S3_BUCKET, S3_KEY, S3_SECRET).
 - Captain trips: create wizard (route, garages, date, time, price, platform); start / delay (minutes) / cancel / arrived. Every change notifies the trip's passengers.
-- Manifest: passengers, seats, pay method, boarded state.
+- Manifest: passengers, seats, pay method, boarded state, cash to collect.
+- Seat map for the running trip: booked in the app / closed by the captain / free. Tap a free seat → «اقفل المقعد»; tap a closed seat → «افتح المقعد». Passengers see the change live.
 - POST /trips/{id}/board {code | qr_payload} → verifies the HMAC. Result: ok / already boarded (with time) / cancelled / wrong trip.
 - Live location: POST every 10 s while started; broadcast on SocketIO room trip:{id}; last point kept in Redis.
 - Earnings by day / week / month.
@@ -323,9 +341,11 @@ Done when:
 Phase 6: offices.
 
 Backend:
-- Office sign-up: phone → OTP → office info (name, manager, city, address, fleet size, password) → documents → pending_review.
+- Office sign-up: phone → OTP → office info (name, manager, city, address, map pin of the office, fleet size, password) → documents → pending_review.
 - Fleet: vehicles.
 - Office drivers: invited by phone. The driver sets a password, signs in to the partner app, sees only the trips assigned to him, and can scan their tickets.
+- Office location: the office sets its pin on the map and can edit it. It is the default departure point for its trips (a garage can still be chosen), and passengers see it on the trip, the ticket and in directions.
+- Trip departure point is a garage OR an office location.
 - Office trips: many at once, each with a vehicle and a driver; overlap checks per vehicle and per driver.
 - Packages (سفرات المكاتب):
   - Fields: title, type, up to 5 photos, from/to, meeting garage + note, date, nights, what's included (chips), day-by-day plan (day title + items), adult and child price, single supplement, seats, description.
@@ -361,12 +381,14 @@ Backend /api/v1/admin:
 - Wallets:
   - Per-operator page: balance, held amount, ledger, trial end date. Record a top-up (amount, method, note) → prints a receipt number. Adjust with a required reason, suspend, or extend the trial.
   - Lists: low balance, in trial, suspended, many cancelled bookings.
-  - Settings: fee per vehicle type, passenger launch date, trial days, cancellation threshold.
+  - Trials ending within 7 days, with bookings per operator and one-tap extend.
+  - «الأسعار والباقات»: fee per vehicle type, pass price per vehicle type, route passes, custom passes, office plan price.
+  - Settings: passenger launch date, trial days, cancellation threshold.
   - Income report by month (trip fees separate from top-ups), exported to CSV.
 - Challenges for captains (title, reward, target) → notification to captains.
 - Garages: add/edit with a map pin, hours (24h or open/close), services.
 - Hotels: add/edit with photo, city, landmark, address, booking phone + WhatsApp, stars, check-in/out times, amenities, rooms with prices, about, notes for guests.
-- Coupons: code (typed or generated), percent or fixed amount, max discount, audience (all / new users / users with N+ trips / specific phones), expiry, total budget, per-passenger limit, active switch. Validated at checkout. The company funds the discount through the operator's wallet (Phase 4).
+- Coupons: code (typed or generated), percent or fixed amount, max discount, audience (all / new users / users with N+ trips / specific phones), kind (random gift, shared, loyalty, first booking, specific phones), how many to send, expiry, use limit, active switch. Shows the monthly budget: used, reserved, left. Validated at checkout. The company funds the discount through the operator's wallet (Phase 4).
 - Admin settings: language, dark mode, which alerts to receive (join requests, support, low-balance operators, packages).
 
 admin-web/:
@@ -424,7 +446,7 @@ Phase 9: passenger extras. All content comes from the admin; nothing is pre-fill
    - List with city chips; detail page with photo, amenities, about, address, check-in/out, notes, rooms with prices, date range.
    - «أحجز الغرفة» opens WhatsApp to the hotel's number with a prefilled Iraqi-Arabic message, or calls the hotel. No in-app hotel booking.
 2. Private coaster request (destination, date, people, round trip) → goes to the admin inbox.
-3. Rewards: points per completed trip, progress to a free trip, eligible coupons list, apply at checkout.
+3. Rewards: points per completed trip, progress to a free trip. «خصوماتي»: the passenger's own codes with a copy button, used and expired codes in a second tab, apply at checkout (rules in Phase 4).
 4. Garages screen with the map and each garage's info and services.
 
 Done when: hotels, garages and coupons the admin adds appear and work in the passenger app, and each list shows its empty state before the admin adds anything.
