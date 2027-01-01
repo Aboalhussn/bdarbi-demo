@@ -146,7 +146,7 @@ Phase 2: core booking domain in backend/. No seed data except static governorate
 
 Models:
 - Garage: name, city, address, lat, lng, is_24h, opens_at, closes_at, phone, services[], active. Created by the admin only.
-- Vehicle: owner_type captain|office, owner_id, kind [باص, كوستر, سيارة, VIP], model, plate, seats, color, year, seat_layout json, locked_at.
+- Vehicle: owner_type captain|office, owner_id, kind [باص, كوستر, كيا, سيارة, GMC, VIP] (كيا = Kia minibus, about 14 passengers, with its own seat layout; it is not in the demo), model, plate, seats, color, year, seat_layout json, locked_at.
 - Trip: operator_type captain|office, operator_id, driver_id, vehicle_id, from_city, to_city, garage_id, end_garage_id, depart_at, arrive_at, price, platform, status [scheduled, started, arrived, cancelled], delay_min, started_at, arrived_at, ladies_seats int[].
 - Booking: code (6 chars, unique), trip_id, user_id, seats int[], passengers [{seat, name, gender}], is_family, subtotal, discount, total, pay_method [cash] (enum, ready for more later), cash_collected_at, status [confirmed, cancelled], cancelled_by, boarded_at, created_at.
 - Seat holds in Redis: trip_id + seat → user_id, 7-minute TTL.
