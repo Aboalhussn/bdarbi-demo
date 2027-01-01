@@ -48,7 +48,7 @@ PRODUCT RULES (never break these)
 - A solo traveller books 1 seat; a family booking takes several seats together. Each seat gets a passenger name. Ladies' seats are locked for men.
 - A captain has one active trip at a time; an office can run many at once.
 - A captain registers their vehicle once; it's locked after approval. Captains upload driving licence (front + back) and the vehicle's annual registration, then wait for admin approval. Offices also need admin approval.
-- Payments at launch are CASH ONLY. There are no payment-company partners yet, so don't integrate ZainCash, cards or any gateway, and don't ask for gateway keys. Bdarbi earns a fixed fee per trip, taken from a prepaid wallet that each captain and office tops up (default 1,500 IQD per trip for a small car, 2,000 for a Kia minibus and 3,000 for a coaster; the admin sets the fee per vehicle type). There is no monthly subscription. The admin records each top-up by hand. A captain or office whose available balance doesn't cover the fee can't create or publish trips. Keep the code ready to add electronic payments later (a 5% commission on electronic payments only, once a provider exists).
+- Payments at launch are CASH ONLY. There are no payment-company partners yet, so don't integrate ZainCash, cards or any gateway, and don't ask for gateway keys. Bdarbi earns a fixed fee per trip, taken from a prepaid wallet that each captain and office tops up (default 1,500 IQD per trip for a small car, 2,000 for a Kia minibus and 3,000 for a coaster; the admin sets the fee per vehicle type). The fee is per trip, never per passenger. An optional 30-day unlimited pass per vehicle (default 150,000 IQD) replaces the per-trip fee for operators who want it. The admin records each top-up by hand. A captain or office whose available balance doesn't cover the fee can't create or publish trips. Keep the code ready to add electronic payments later (a 5% commission on electronic payments only, once a provider exists).
 - Captains see only their overall rating; the rating ranks trips in search.
 - Hotels: no in-app booking yet. The book button opens WhatsApp or a call to the hotel's own number.
 - Every screen has empty, loading, error and success states. Dark mode is a designed palette (see the prototype's src/dark-manual.css), never colour inversion. Photos, the flag, maps and QR codes keep natural colours.
@@ -219,7 +219,7 @@ Done when:
 ## Phase 4 — Cash payments and operator wallets
 
 ```text
-Phase 4: payments for launch. Bdarbi has NO payment-company partners yet, so all passenger payments are cash. The company earns a fixed fee per trip from a prepaid operator wallet. There are no monthly subscriptions. Don't integrate ZainCash, cards or any gateway now, and don't ask the owner for gateway keys.
+Phase 4: payments for launch. Bdarbi has NO payment-company partners yet, so all passenger payments are cash. The company earns a fixed fee per trip from a prepaid operator wallet. Paying per trip is the default; a monthly unlimited pass is optional. Don't integrate ZainCash, cards or any gateway now, and don't ask the owner for gateway keys.
 
 1. Passenger payment = cash only.
    - Checkout shows one method: «نقداً بالكراج» (cash to the captain / at the garage). A booking is confirmed when it's created.
@@ -229,10 +229,13 @@ Phase 4: payments for launch. Bdarbi has NO payment-company partners yet, so all
    - The captain marks cash collected when boarding (optional toggle on the scan result).
 2. Operator wallets (one per captain, one per office):
    - Wallet: operator_type, operator_id, balance, held, status [active, suspended]. Available = balance - held. Amounts are whole IQD integers.
-   - WalletTransaction (append-only ledger): wallet_id, type [topup, hold, release, trip_fee, discount_credit, payout, refund, adjustment, reward], amount, trip_id, method [cash, transfer, other], note, created_by, created_at, receipt number. Never edit or delete a row; correct mistakes with a new adjustment row.
+   - WalletTransaction (append-only ledger): wallet_id, type [topup, hold, release, trip_fee, discount_credit, pass_purchase, payout, refund, adjustment, reward], amount, trip_id, method [cash, transfer, other], note, created_by, created_at, receipt number. Never edit or delete a row; correct mistakes with a new adjustment row.
    - TripFee: vehicle_type, amount. Defaults: small car 1,500 IQD, Kia minibus (about 14 passengers) 2,000 IQD, coaster 3,000 IQD. Ask the owner for the large bus amount.
    - Top-ups can be any amount from 5,000 IQD up (the minimum is an admin setting).
    - The admin records each top-up by hand and gets a receipt number. Keep a top-up provider interface so automatic top-ups can be added later.
+   - The fee is per trip, whatever the number of passengers.
+   - MonthlyPass: vehicle_id, price paid, starts_at, ends_at (30 days), recorded_by_admin. Unlimited trips for that ONE vehicle while active. Price is an admin setting per vehicle type, default 150,000 IQD, and the admin can switch passes off. It is paid from the wallet balance or recorded as cash by the admin.
+   - With an active pass the trip fee is 0 and nothing is held. A trip created before the pass ends stays free even if it departs later. When the pass ends the vehicle returns to per-trip fees, with reminders 3 and 1 days before.
    - A package counts as one trip and uses the fee of its vehicle type.
 3. Fee lifecycle, in the TripService, with tests:
    - Creating a trip HOLDS the fee. Store the fee amount on the trip, so a later price change doesn't affect it.
@@ -266,6 +269,7 @@ Phase 4: payments for launch. Bdarbi has NO payment-company partners yet, so all
    - hold, charge and release, including a trip with no app passengers
    - concurrent trip creation can't overspend the wallet
    - double start charges once
+   - an active pass covers only its own vehicle, and per-trip fees return after it ends
    - trial start date for early and late registrations
    - booked trips untouched at low balance
    - discount credited once after scan and start, and never for a cancelled booking or no-show
