@@ -48,7 +48,7 @@ PRODUCT RULES (never break these)
 - A solo traveller books 1 seat; a family booking takes several seats together. Each seat gets a passenger name. Ladies' seats are locked for men.
 - A captain has one active trip at a time; an office can run many at once.
 - A captain registers their vehicle once; it's locked after approval. Captains upload driving licence (front + back) and the vehicle's annual registration, then wait for admin approval. Offices also need admin approval.
-- Payments at launch are CASH ONLY. There are no payment-company partners yet, so don't integrate ZainCash, cards or any gateway, and don't ask for gateway keys. Bdarbi earns a fixed fee per trip, taken from a prepaid wallet that each captain and office tops up (default 1,500 IQD per trip for a small car and 2,500 for a coaster; the admin sets the fee per vehicle type). There is no monthly subscription. The admin records each top-up by hand. A captain or office whose available balance doesn't cover the fee can't create or publish trips. Keep the code ready to add electronic payments later (a 5% commission on electronic payments only, once a provider exists).
+- Payments at launch are CASH ONLY. There are no payment-company partners yet, so don't integrate ZainCash, cards or any gateway, and don't ask for gateway keys. Bdarbi earns a fixed fee per trip, taken from a prepaid wallet that each captain and office tops up (default 1,500 IQD per trip for a small car, 2,000 for a Kia minibus and 3,000 for a coaster; the admin sets the fee per vehicle type). There is no monthly subscription. The admin records each top-up by hand. A captain or office whose available balance doesn't cover the fee can't create or publish trips. Keep the code ready to add electronic payments later (a 5% commission on electronic payments only, once a provider exists).
 - Captains see only their overall rating; the rating ranks trips in search.
 - Hotels: no in-app booking yet. The book button opens WhatsApp or a call to the hotel's own number.
 - Every screen has empty, loading, error and success states. Dark mode is a designed palette (see the prototype's src/dark-manual.css), never colour inversion. Photos, the flag, maps and QR codes keep natural colours.
@@ -230,7 +230,8 @@ Phase 4: payments for launch. Bdarbi has NO payment-company partners yet, so all
 2. Operator wallets (one per captain, one per office):
    - Wallet: operator_type, operator_id, balance, held, status [active, suspended]. Available = balance - held. Amounts are whole IQD integers.
    - WalletTransaction (append-only ledger): wallet_id, type [topup, hold, release, trip_fee, discount_credit, payout, refund, adjustment, reward], amount, trip_id, method [cash, transfer, other], note, created_by, created_at, receipt number. Never edit or delete a row; correct mistakes with a new adjustment row.
-   - TripFee: vehicle_type, amount. Defaults: small car 1,500 IQD (a 5,000 top-up covers 3 trips), coaster 2,500 IQD (a 5,000 top-up covers 2 trips). Ask the owner for the large bus amount.
+   - TripFee: vehicle_type, amount. Defaults: small car 1,500 IQD, Kia minibus (about 14 passengers) 2,000 IQD, coaster 3,000 IQD. Ask the owner for the large bus amount.
+   - Top-ups can be any amount from 5,000 IQD up (the minimum is an admin setting).
    - The admin records each top-up by hand and gets a receipt number. Keep a top-up provider interface so automatic top-ups can be added later.
    - A package counts as one trip and uses the fee of its vehicle type.
 3. Fee lifecycle, in the TripService, with tests:
@@ -258,7 +259,7 @@ Phase 4: payments for launch. Bdarbi has NO payment-company partners yet, so all
    - Every coupon has a total budget and a per-passenger limit, and stops when the budget is used up.
 7. Abuse: flag operators with an unusual number of cancelled bookings for the admin (threshold in admin settings).
 8. Tests:
-   - 5,000 covers exactly 3 small-car trips and the 4th is blocked; 5,000 covers exactly 2 coaster trips and the 3rd is blocked
+   - 5,000 covers exactly 3 small-car trips and the 4th is blocked; 10,000 covers exactly 5 Kia trips or 3 coaster trips, and the next one is blocked
    - hold, charge and release, including a trip with no app passengers
    - concurrent trip creation can't overspend the wallet
    - double start charges once
